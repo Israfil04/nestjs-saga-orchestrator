@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PENDING
+  PAYMENT_COMPLETED
+  STOCK_RESERVED
+  DELIVERY_CREATED
+  SUCCESS
+  FAILED
+  REFUNDED
+  RELEASED
+  CANCELED
+}
+
+model Order {
+  id             String      @id @default(uuid())
+  userId         String
+  amount         Decimal
+  status         OrderStatus @default(PENDING)
+  idempotencyKey String?     @unique
+  errorMessage   String?
+  lockedAt       DateTime?
+  lockedBy       String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  version        Int         @default(0)
+  sagaStates     SagaStepState[]
+}
+
+model SagaStepState {
+  id        String   @id @default(uuid())
+  orderId   String
+  stepName  String
+  status    String   // EXECUTED, COMPENSATED
+  metadata  Json?
+  timestamp DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id])
+
+  @@unique([orderId, stepName])
+}
+
+model Outbox {
+  id          String    @id @default(uuid())
+  eventType   String
+  payload     Json
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+  lockedAt    DateTime?
+  lockedBy    String?
+}
